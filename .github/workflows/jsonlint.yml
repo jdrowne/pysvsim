@@ -1,0 +1,104 @@
+---
+concurrency:
+  cancel-in-progress: true
+  group: jsonlint-${{ github.ref }}
+defaults:
+  run:
+    shell: bash
+jobs:
+  assert-no-comments:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Restore pip cache
+        uses: actions/cache@v6
+        with:
+          key: >-
+            pip-${{ github.job }}-${{
+            hashFiles('.github/workflows/jsonlint.yml') }}
+          path: ~/.cache/pip
+          restore-keys: |
+            pip-${{ github.job }}-
+      - name: Install assert-no-comments
+        run: pip install assert-no-comments
+      - name: Assert no comments
+        run: >-
+          assert-no-comments
+          --verbose
+          ${{ github.workspace }}/.github/actions/summarize-commits/
+          ${{ github.workspace }}/.github/workflows/jsonlint.yml
+  jsonlint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install tools
+        run: npm install -g @prantlf/jsonlint
+      - name: Lint JSON
+        run: >-
+          git ls-files -z '*.json'
+          | xargs -0 -r jsonlint
+          --no-config
+          --no-duplicate-keys
+          --continue
+          --check
+          --indent 2
+          --trailing-newline
+  summarize-commits:
+    if: github.event_name == 'push'
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/actions/summarize-commits
+      - name: Summarize pushed commits
+        uses: ./.github/actions/summarize-commits
+  yamllint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Restore pip cache
+        uses: actions/cache@v6
+        with:
+          key: >-
+            pip-${{ github.job }}-${{
+            hashFiles('.github/workflows/jsonlint.yml') }}
+          path: ~/.cache/pip
+          restore-keys: |
+            pip-${{ github.job }}-
+      - name: Install tools
+        run: >-
+          pip install
+          assert-no-inline-directives
+          yamllint
+      - if: ${{ !cancelled() }}
+        name: Assert no inline yamllint disables
+        run: >-
+          assert-no-inline-directives
+          --tools yamllint
+          --verbose
+          .github/workflows/jsonlint.yml
+      - if: ${{ !cancelled() }}
+        name: Lint YAML
+        run: |
+          EMPTY='empty-lines: {max: 0, max-start: 0, max-end: 1}'
+          KEY='key-ordering: enable'
+          LL='line-length: disable'
+          NL='new-line-at-end-of-file: enable'
+          TR='truthy: {allowed-values: ["true", "false", "on"]}'
+          RULES="$EMPTY, $KEY, $LL, $NL, $TR"
+          yamllint --strict \
+            --config-data \
+            "{extends: default, rules: {$RULES}}" \
+            .github/workflows/jsonlint.yml
+name: jsonlint
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - '**/*.json'
+      - .github/actions/summarize-commits/**
+      - .github/workflows/jsonlint.yml
+  workflow_dispatch: {}
