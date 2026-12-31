@@ -1,0 +1,555 @@
+---
+concurrency:
+  cancel-in-progress: true
+  group: claude_hooks-${{ github.ref }}
+defaults:
+  run:
+    shell: bash
+jobs:
+  assert-every-dataclass-field-is-read:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the newest Python
+        uses: actions/setup-python@v7
+        with:
+          check-latest: true
+          python-version: '3.x'
+      - name: Restore pip cache
+        uses: actions/cache@v6
+        with:
+          key: >-
+            pip-${{ github.job }}-${{
+            hashFiles('.github/workflows/claude_hooks.yml') }}
+          path: ~/.cache/pip
+          restore-keys: |
+            pip-${{ github.job }}-
+      - name: Install assert-every-dataclass-field-is-read
+        run: pip install assert-every-dataclass-field-is-read
+      - name: Assert every dataclass field is read
+        run: >-
+          assert-every-dataclass-field-is-read
+          --verbose
+          .claude/hooks/
+  assert-no-inline-directives:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the newest Python
+        uses: actions/setup-python@v7
+        with:
+          check-latest: true
+          python-version: '3.x'
+      - name: Restore pip cache
+        uses: actions/cache@v6
+        with:
+          key: >-
+            pip-${{ github.job }}-${{
+            hashFiles('.github/workflows/claude_hooks.yml') }}
+          path: ~/.cache/pip
+          restore-keys: |
+            pip-${{ github.job }}-
+      - name: Install assert-no-inline-directives
+        run: pip install assert-no-inline-directives
+      - name: Assert no inline directives
+        run: >-
+          assert-no-inline-directives
+          --tools mypy,pylint,yamllint
+          --verbose
+          .claude/hooks/
+          .claude/test/hooks/
+          .github/workflows/claude_hooks.yml
+  assert-no-linter-config-files:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the newest Python
+        uses: actions/setup-python@v7
+        with:
+          check-latest: true
+          python-version: '3.x'
+      - name: Restore pip cache
+        uses: actions/cache@v6
+        with:
+          key: >-
+            pip-${{ github.job }}-${{
+            hashFiles('.github/workflows/claude_hooks.yml') }}
+          path: ~/.cache/pip
+          restore-keys: |
+            pip-${{ github.job }}-
+      - name: Install assert-no-linter-config-files
+        run: pip install assert-no-linter-config-files
+      - name: Assert no linter config files
+        run: >-
+          assert-no-linter-config-files
+          --linters mypy,pylint,yamllint
+          --verbose
+          .
+  assert-no-pytest-plugin-declarations:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the newest Python
+        uses: actions/setup-python@v7
+        with:
+          check-latest: true
+          python-version: '3.x'
+      - name: Restore pip cache
+        uses: actions/cache@v6
+        with:
+          key: >-
+            pip-${{ github.job }}-${{
+            hashFiles('.github/workflows/claude_hooks.yml') }}
+          path: ~/.cache/pip
+          restore-keys: |
+            pip-${{ github.job }}-
+      - name: Install assert-no-pytest-plugin-declarations
+        run: pip install assert-no-pytest-plugin-declarations
+      - name: Assert no pytest plugin declarations
+        run: >-
+          assert-no-pytest-plugin-declarations
+          --verbose
+          .claude/test/hooks/
+  assert-one-assert-per-pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the newest Python
+        uses: actions/setup-python@v7
+        with:
+          check-latest: true
+          python-version: '3.x'
+      - name: Restore pip cache
+        uses: actions/cache@v6
+        with:
+          key: >-
+            pip-${{ github.job }}-${{
+            hashFiles('.github/workflows/claude_hooks.yml') }}
+          path: ~/.cache/pip
+          restore-keys: |
+            pip-${{ github.job }}-
+      - name: Install assert-one-assert-per-pytest
+        run: pip install assert-one-assert-per-pytest
+      - name: Assert one assert per pytest
+        run: >-
+          assert-one-assert-per-pytest
+          --verbose
+          .claude/test/hooks/
+  assert-pytest-class-holds-state:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the newest Python
+        uses: actions/setup-python@v7
+        with:
+          check-latest: true
+          python-version: '3.x'
+      - name: Restore pip cache
+        uses: actions/cache@v6
+        with:
+          key: >-
+            pip-${{ github.job }}-${{
+            hashFiles('.github/workflows/claude_hooks.yml') }}
+          path: ~/.cache/pip
+          restore-keys: |
+            pip-${{ github.job }}-
+      - name: Install assert-pytest-class-holds-state
+        run: pip install assert-pytest-class-holds-state
+      - name: Assert pytest class holds state
+        run: >-
+          assert-pytest-class-holds-state
+          --verbose
+          .claude/test/hooks/
+  assert-pytest-fixture-is-requested:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the newest Python
+        uses: actions/setup-python@v7
+        with:
+          check-latest: true
+          python-version: '3.x'
+      - name: Restore pip cache
+        uses: actions/cache@v6
+        with:
+          key: >-
+            pip-${{ github.job }}-${{
+            hashFiles('.github/workflows/claude_hooks.yml') }}
+          path: ~/.cache/pip
+          restore-keys: |
+            pip-${{ github.job }}-
+      - name: Install assert-pytest-fixture-is-requested
+        run: pip install assert-pytest-fixture-is-requested
+      - name: Assert pytest fixture is requested
+        run: >-
+          assert-pytest-fixture-is-requested
+          --verbose
+          .claude/test/hooks/
+  assert-pytest-fixture-name-is-needed:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the newest Python
+        uses: actions/setup-python@v7
+        with:
+          check-latest: true
+          python-version: '3.x'
+      - name: Restore pip cache
+        uses: actions/cache@v6
+        with:
+          key: >-
+            pip-${{ github.job }}-${{
+            hashFiles('.github/workflows/claude_hooks.yml') }}
+          path: ~/.cache/pip
+          restore-keys: |
+            pip-${{ github.job }}-
+      - name: Install assert-pytest-fixture-name-is-needed
+        run: pip install assert-pytest-fixture-name-is-needed
+      - name: Assert pytest fixture name is needed
+        run: >-
+          assert-pytest-fixture-name-is-needed
+          --verbose
+          .claude/test/hooks/
+  assert-pytest-test-can-fail:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the newest Python
+        uses: actions/setup-python@v7
+        with:
+          check-latest: true
+          python-version: '3.x'
+      - name: Restore pip cache
+        uses: actions/cache@v6
+        with:
+          key: >-
+            pip-${{ github.job }}-${{
+            hashFiles('.github/workflows/claude_hooks.yml') }}
+          path: ~/.cache/pip
+          restore-keys: |
+            pip-${{ github.job }}-
+      - name: Install assert-pytest-test-can-fail
+        run: pip install assert-pytest-test-can-fail
+      - name: Assert pytest test can fail
+        run: >-
+          assert-pytest-test-can-fail
+          --verbose
+          .claude/test/hooks/
+  assert-python-definition-is-used:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the newest Python
+        uses: actions/setup-python@v7
+        with:
+          check-latest: true
+          python-version: '3.x'
+      - name: Restore pip cache
+        uses: actions/cache@v6
+        with:
+          key: >-
+            pip-${{ github.job }}-${{
+            hashFiles('.github/workflows/claude_hooks.yml') }}
+          path: ~/.cache/pip
+          restore-keys: |
+            pip-${{ github.job }}-
+      - name: Install assert-python-definition-is-used
+        run: pip install assert-python-definition-is-used
+      - name: Assert every Python definition is used
+        run: >-
+          assert-python-definition-is-used
+          --verbose
+          --dont-search-in '.claude/test/hooks/{package}'
+          --search-in .claude/hooks/
+          --search-in .claude/test/hooks/
+          .claude/hooks/
+  assert-python-definition-is-used-in-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the newest Python
+        uses: actions/setup-python@v7
+        with:
+          check-latest: true
+          python-version: '3.x'
+      - name: Restore pip cache
+        uses: actions/cache@v6
+        with:
+          key: >-
+            pip-${{ github.job }}-${{
+            hashFiles('.github/workflows/claude_hooks.yml') }}
+          path: ~/.cache/pip
+          restore-keys: |
+            pip-${{ github.job }}-
+      - name: Install assert-python-definition-is-used
+        run: pip install assert-python-definition-is-used
+      - name: Assert every Python definition in the tests is used
+        run: >-
+          assert-python-definition-is-used
+          --verbose
+          --assume-used-decorated-with pytest.fixture
+          --assume-used-matching 'test_*,pytestmark'
+          --search-in .claude/test/hooks/
+          .claude/test/hooks/
+  copy-paste:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install jscpd
+        run: npm install -g jscpd
+      - if: ${{ !cancelled() }}
+        name: Detect copy-paste in the hooks
+        run: >-
+          jscpd --workers "$(( $(nproc) - 1 ))" --pattern "**/*.py" --threshold 0
+          --reporters console .claude/hooks/
+      - if: ${{ !cancelled() }}
+        name: Detect copy-paste in their tests
+        run: >-
+          jscpd --workers "$(( $(nproc) - 1 ))" --pattern "**/*.py" --threshold 0
+          --reporters console .claude/test/hooks/
+  list-hooks:
+    outputs:
+      hooks: ${{ steps.list.outputs.hooks }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            .claude/hooks
+            .claude/test/hooks
+      - id: list
+        name: List the hooks in .claude/hooks/ and the folders of their tests
+        run: |
+          hooks=$(basename -s .py .claude/hooks/*.py)
+          folders=$(basename -a .claude/test/hooks/*/ | grep -vx e2e)
+          hooks=$(sort -u <<<"$hooks"$'\n'"$folders" | jq -Rnc '[inputs]')
+          echo "hooks=$hooks" | tee -a "$GITHUB_OUTPUT"
+  mypy-src:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the newest Python
+        uses: actions/setup-python@v7
+        with:
+          check-latest: true
+          python-version: '3.x'
+      - name: Restore pip cache
+        uses: actions/cache@v6
+        with:
+          key: >-
+            pip-${{ github.job }}-${{
+            hashFiles('.github/workflows/claude_hooks.yml') }}
+          path: ~/.cache/pip
+          restore-keys: |
+            pip-${{ github.job }}-
+      - name: Install tools
+        run: pip install mypy
+      - name: Run mypy on the hooks
+        run: >-
+          MYPYPATH=.claude/hooks
+          python3 -m mypy --strict
+          --num-workers "$(( $(nproc) - 1 ))"
+          .claude/hooks/
+  mypy-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the newest Python
+        uses: actions/setup-python@v7
+        with:
+          check-latest: true
+          python-version: '3.x'
+      - name: Restore pip cache
+        uses: actions/cache@v6
+        with:
+          key: >-
+            pip-${{ github.job }}-${{
+            hashFiles('.github/workflows/claude_hooks.yml') }}
+          path: ~/.cache/pip
+          restore-keys: |
+            pip-${{ github.job }}-
+      - name: Install tools
+        run: pip install mypy pytest
+      - name: Run mypy on their tests
+        run: >-
+          MYPYPATH=.claude/hooks:.claude/scripts:.claude/test
+          python3 -m mypy --strict --explicit-package-bases
+          --num-workers "$(( $(nproc) - 1 ))"
+          .claude/test/hooks/
+  pylint-src:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the newest Python
+        uses: actions/setup-python@v7
+        with:
+          check-latest: true
+          python-version: '3.x'
+      - name: Restore pip cache
+        uses: actions/cache@v6
+        with:
+          key: >-
+            pip-${{ github.job }}-${{
+            hashFiles('.github/workflows/claude_hooks.yml') }}
+          path: ~/.cache/pip
+          restore-keys: |
+            pip-${{ github.job }}-
+      - name: Install tools
+        run: pip install pylint
+      - name: Run pylint on the hooks
+        run: >-
+          PYTHONPATH=.claude/hooks
+          python3 -m pylint .claude/hooks/*.py
+          --disable=missing-class-docstring
+          --disable=missing-function-docstring
+          --disable=missing-module-docstring
+          --fail-on=C,R,W --fail-under=10.0
+  pylint-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the newest Python
+        uses: actions/setup-python@v7
+        with:
+          check-latest: true
+          python-version: '3.x'
+      - name: Restore pip cache
+        uses: actions/cache@v6
+        with:
+          key: >-
+            pip-${{ github.job }}-${{
+            hashFiles('.github/workflows/claude_hooks.yml') }}
+          path: ~/.cache/pip
+          restore-keys: |
+            pip-${{ github.job }}-
+      - name: Install tools
+        run: pip install pylint pytest
+      - name: Run pylint on their tests
+        run: >-
+          PYTHONPATH=.claude/hooks:.claude/scripts
+          python3 -m pylint --recursive=y .claude/test/hooks/
+          --disable=missing-class-docstring
+          --disable=missing-function-docstring
+          --disable=missing-module-docstring
+          --fail-on=C,R,W --fail-under=10.0
+  summarize-commits:
+    if: github.event_name == 'push'
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/actions/summarize-commits
+      - name: Summarize pushed commits
+        uses: ./.github/actions/summarize-commits
+  test-hook:
+    name: test-${{ matrix.hook }}
+    needs: list-hooks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the newest Python
+        uses: actions/setup-python@v7
+        with:
+          check-latest: true
+          python-version: '3.x'
+      - name: Restore pip cache
+        uses: actions/cache@v6
+        with:
+          key: >-
+            pip-${{ github.job }}-${{
+            hashFiles('.github/workflows/claude_hooks.yml') }}
+          path: ~/.cache/pip
+          restore-keys: |
+            pip-${{ github.job }}-
+      - name: Install tools
+        run: pip install pytest pytest-cov pytest-xdist
+      - name: Run the unit and integration tests
+        run: >-
+          python3 -m pytest -n "$(( $(nproc) - 1 ))"
+          .claude/test/hooks/${{ matrix.hook }} -v
+          --import-mode=importlib
+          --cov=.claude/hooks
+          --cov-branch
+          --cov-report=
+      - name: Require 100% coverage of the hook from its own tests
+        run: >-
+          python3 -m coverage report
+          --fail-under=100
+          --include=.claude/hooks/${{ matrix.hook }}.py
+          --show-missing
+    strategy:
+      fail-fast: false
+      matrix:
+        hook: ${{ fromJSON(needs.list-hooks.outputs.hooks) }}
+  test-settings:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the newest Python
+        uses: actions/setup-python@v7
+        with:
+          check-latest: true
+          python-version: '3.x'
+      - name: Restore pip cache
+        uses: actions/cache@v6
+        with:
+          key: >-
+            pip-${{ github.job }}-${{
+            hashFiles('.github/workflows/claude_hooks.yml') }}
+          path: ~/.cache/pip
+          restore-keys: |
+            pip-${{ github.job }}-
+      - name: Install tools
+        run: pip install pytest pytest-xdist
+      - name: Run the end-to-end tests
+        run: >-
+          python3 -m pytest -n "$(( $(nproc) - 1 ))"
+          .claude/test/hooks/e2e -v
+          --import-mode=importlib
+  yamllint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the newest Python
+        uses: actions/setup-python@v7
+        with:
+          check-latest: true
+          python-version: '3.x'
+      - name: Restore pip cache
+        uses: actions/cache@v6
+        with:
+          key: >-
+            pip-${{ github.job }}-${{
+            hashFiles('.github/workflows/claude_hooks.yml') }}
+          path: ~/.cache/pip
+          restore-keys: |
+            pip-${{ github.job }}-
+      - name: Install yamllint
+        run: pip install yamllint
+      - name: Lint YAML
+        run: |
+          EMPTY='empty-lines: {max: 0, max-start: 0, max-end: 1}'
+          KEY='key-ordering: enable'
+          LL='line-length: disable'
+          NL='new-line-at-end-of-file: enable'
+          TR='truthy: {allowed-values: ["true", "false", "on"]}'
+          RULES="$EMPTY, $KEY, $LL, $NL, $TR"
+          yamllint --strict \
+            --config-data \
+            "{extends: default, rules: {$RULES}}" \
+            .github/workflows/claude_hooks.yml
+name: claude_hooks
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - .claude/hooks/**
+      - .claude/scripts/lrm.py
+      - .claude/settings.json
+      - .claude/test/hooks/**
+      - .github/actions/summarize-commits/**
+      - .github/workflows/claude_hooks.yml
+  workflow_dispatch: {}
