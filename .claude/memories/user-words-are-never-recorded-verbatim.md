@@ -19,5 +19,5 @@ carries the rule just as well.
 as the rule it sets. A tool or template that asks for the user's words quoted
 gets a paraphrase marked as one. A term, file, label or command the user names
 keeps its name, which is not a quotation of the sentence around it. Text the
-user supplies as the content of a file, such as the line in `LICENSE`, goes in
+user supplies as the content of a file, such as the line in `LICENSE.txt`, goes in
 as given. The LRM's sentences are restated too, per [[lrm-text-is-copyrighted]].
