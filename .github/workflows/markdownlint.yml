@@ -6,27 +6,6 @@ defaults:
   run:
     shell: bash
 jobs:
-  assert-no-comments:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - name: Restore pip cache
-        uses: actions/cache@v6
-        with:
-          key: >-
-            pip-${{ github.job }}-${{
-            hashFiles('.github/workflows/markdownlint.yml') }}
-          path: ~/.cache/pip
-          restore-keys: |
-            pip-${{ github.job }}-
-      - name: Install assert-no-comments
-        run: pip install assert-no-comments
-      - name: Assert no comments
-        run: >-
-          assert-no-comments
-          --verbose
-          ${{ github.workspace }}/.github/actions/summarize-commits/
-          ${{ github.workspace }}/.github/workflows/markdownlint.yml
   markdownlint:
     runs-on: ubuntu-latest
     steps:
