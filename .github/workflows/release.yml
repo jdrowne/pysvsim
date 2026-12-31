@@ -391,6 +391,17 @@ jobs:
           --disable=missing-function-docstring
           --disable=missing-module-docstring
           --fail-on=C,R,W --fail-under=10.0
+  summarize-commits:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/actions/summarize-commits
+      - if: github.event_name == 'push'
+        name: Summarize pushed commits
+        uses: ./.github/actions/summarize-commits
   yamllint:
     runs-on: ubuntu-latest
     steps:
@@ -422,6 +433,7 @@ jobs:
           yamllint --strict \
             --config-data \
             "{extends: default, rules: {$RULES}}" \
+            .github/actions/*/action.yml \
             .github/workflows/release.yml
 name: release
 on:
@@ -429,6 +441,7 @@ on:
     branches:
       - main
     paths:
+      - .github/actions/**
       - .github/workflows/release.yml
       - pyproject.toml
       - src/**
