@@ -120,6 +120,7 @@ def test_an_agent_may_change_what_is_outside_the_repository(command: str) -> Non
     ("gh issue close -R", "gh issue close"),
     ("gh label clone a/b", "gh label clone"),
     ("python3 -m pytest test", "a run of pytest"),
+    ("python3 .claude/scripts/in_container.py pytest test", "a run of in_container.py"),
     ("echo 'a", guard_agent.UNREAD),
 ])
 def test_what_changes_or_checks_something_is_named(command: str, expected: str | None) -> None:

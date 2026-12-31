@@ -18,7 +18,7 @@ from program_writes import Target
 from source_reach import Reach
 
 AGENT_TOOLS = {"Bash", "Glob", "Grep", "Read", "ToolSearch", "WebFetch", "WebSearch"}
-CHECKERS = {"mypy", "py.test", "pylint", "pytest"}
+CHECKERS = {"in_container.py", "mypy", "py.test", "pylint", "pytest"}
 INTERPRETER = re.compile(r"python3?(?:\.\d+)?|bash|sh|zsh")
 GIT_CHANGES = {
     "add",
