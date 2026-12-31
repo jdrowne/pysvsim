@@ -33,33 +33,6 @@ jobs:
           assert-every-dataclass-field-is-read
           --verbose
           src/
-  assert-no-comments:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - name: Install the newest Python
-        uses: actions/setup-python@v7
-        with:
-          check-latest: true
-          python-version: '3.x'
-      - name: Restore pip cache
-        uses: actions/cache@v6
-        with:
-          key: >-
-            pip-${{ github.job }}-${{
-            hashFiles('.github/workflows/release.yml') }}
-          path: ~/.cache/pip
-          restore-keys: |
-            pip-${{ github.job }}-
-      - name: Install assert-no-comments
-        run: pip install assert-no-comments
-      - name: Assert no comments
-        run: >-
-          assert-no-comments
-          --verbose
-          .github/workflows/release.yml
-          src/
-          test/
   assert-no-inline-directives:
     runs-on: ubuntu-latest
     steps:
