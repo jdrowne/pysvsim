@@ -1,5 +1,6 @@
 import os
 import re
+import shlex
 from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path
 
@@ -8,6 +9,7 @@ import commit_files
 import commit_makers
 import git_paths
 import decisions
+import design_tests
 import mechanical
 import rules
 import run_texts
@@ -21,9 +23,12 @@ from shell_reader import Token
 from shell_steps import Shell
 
 COMMAND_START = r"(?:^|[;&|(`]|\b(?:do|then|else)\s)\s*"
-COMMIT = re.compile(
-    rf"(?:{COMMAND_START}|['\"]\s*)git\s+(?:-[Cc]\s+\S+\s+)*commit\b([^;&|\n]*)", re.M
-)
+CALLS = {
+    name: re.compile(
+        rf"(?:{COMMAND_START}|['\"]\s*)git\s+(?:-[Cc]\s+\S+\s+)*{name}\b([^;&|\n]*)", re.M
+    )
+    for name in ("commit", "push")
+}
 MAKES = re.compile(r"\bgit\b[\s\S]*\b(?:commit|push)\b")
 REPEATS = re.compile(
     rf"{COMMAND_START}(?:(?:for|function|select|until|while)\b|[\w-]+\s*\(\s*\))", re.M
@@ -228,11 +233,10 @@ def git_calls(command: str, cwd: Path, root: Path) -> Iterator[commit_files.GitC
     return git_calls_in(Shell.first(tokens, cwd, root), tokens, (command,), "")
 
 
-def commits(data: rules.Event, command: str, root: Path) -> bool:
+def called(data: rules.Event, command: str, root: Path, name: str) -> list[str]:
     calls = git_calls(command, Path(data.get("cwd") or root), root)
-    return any(call.may_be("commit") for call in calls) or bool(
-        COMMIT.search(shell_looks.beside_looks(outside_heredocs(command)))
-    )
+    found = [shlex.join(map(call.filled, call.words)) for call in calls if call.may_be(name)]
+    return found + CALLS[name].findall(shell_looks.beside_looks(outside_heredocs(command)))
 
 
 def read_commit(data: rules.Event, command: str, root: Path) -> commit_files.Commit:
@@ -268,7 +272,7 @@ def agent_problems(data: rules.Event, command: str, root: Path) -> list[str]:
     calls = list(git_calls(command, cwd, root))
     makes = any(call.may_be("commit") and commit_files.places(call, root) for call in calls)
     if shell_reader.attempt(command)[1]:
-        makes = commits(data, command, root)
+        makes = bool(called(data, command, root, "commit"))
     written = written_files.written_scope_paths(command, cwd, root)
     found = [f"a change to {', '.join(written[:SHOWN_PATHS])}"] if written else []
     found += ["a commit"] if makes or commit_makers.problems(calls, root) else []
@@ -288,9 +292,11 @@ def main() -> None:
         git_calls(command, Path(data.get("cwd") or root), root), root
     )
     scoped = False
-    if commits(data, command, root):
+    if called(data, command, root, "commit"):
         found, scoped = commit_findings(data, command, root)
         problems += found
+    pushes = called(data, command, root, "push")
+    problems += design_tests.problems(data, root, pushes, scoped)
     problems += write_problems(data, command)
     undecided = decision_problems(data, command)
     problems = list(dict.fromkeys(problems + undecided))

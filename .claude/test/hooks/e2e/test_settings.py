@@ -52,7 +52,7 @@ def fixture_send(
                 env=environment,
             ).stdout
             for hooked, matcher, command in COMMANDS
-            if hooked == name and re.fullmatch(matcher, subject)
+            if hooked == name and (matcher == "*" or re.fullmatch(matcher, subject))
         ]
         return [json.loads(each)["hookSpecificOutput"] for each in printed if each.strip()]
 
@@ -114,6 +114,51 @@ def test_a_commit_says_how_the_change_compares_with_its_clause(
     show_and_declare(send)
     (repository / MAIN).write_text("VALUE = 1\n")
     assert refused("Bash", command=f"git commit -am '{message}'") is expected
+
+
+@pytest.mark.parametrize(
+    ("tool", "tool_input", "expected"),
+    [
+        ("Read", {"file_path": MAIN}, False),
+        ("Bash", {"command": f"grep -n VALUE {MAIN}"}, False),
+        ("Bash", {"command": "git stash"}, True),
+        ("Edit", {"file_path": "README.md", "old_string": "A", "new_string": "B"}, True),
+    ],
+)
+def test_an_agent_looks_and_changes_nothing(
+    send: Send, tool: str, tool_input: dict[str, str], expected: bool
+) -> None:
+    answers = send("PreToolUse", tool, tool_input=tool_input, agent_id="a1", agent_type="any")
+    assert any(each.get("permissionDecision") == "deny" for each in answers) is expected
+
+
+def test_a_design_holds_the_push_until_a_reader_agrees_and_a_test_shows_it(
+    send: Send,
+    refused: Callable[..., bool],
+    repository: Path,
+    scratch: Path,
+    git: Callable[..., str],
+) -> None:
+    def run(*arguments: str) -> str:
+        command = ["python3", ".claude/hooks/design_readings.py", *arguments]
+        return subprocess.run(command, capture_output=True, text=True, check=True).stdout
+
+    (repository / MAIN).write_text("VALUE = 1\n")
+    git(repository, "commit", "--quiet", "--all", "--message", "Change it")
+    design = scratch / "one.sv"
+    design.write_text(
+        "// Requires: accepted\n// Shown by test/unit/test_main.py::test_main\n"
+        "module top; endmodule\n"
+    )
+    push = {"command": "git push origin main"}
+    steps = [refused("Bash", **push)]
+    copy = run("hand", "--scratch", str(scratch), str(design)).strip()
+    steps.append(refused("Agent", subagent_type="lrm-reader", prompt=f"{copy} is accepted"))
+    steps.append(refused("Agent", subagent_type="lrm-reader", prompt=copy))
+    for printed in (SHOWN, run("read", copy, "accepted", "--clause", "6.18")):
+        response = {"stdout": printed}
+        send("PostToolUse", "Bash", agent_id="a1", agent_type="lrm-reader", tool_response=response)
+    assert [*steps, refused("Bash", **push)] == [True, True, False, False]
 
 
 def test_a_clear_forgets_what_was_declared(send: Send, refused: Callable[..., bool]) -> None:

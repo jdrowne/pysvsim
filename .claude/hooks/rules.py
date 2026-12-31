@@ -36,7 +36,12 @@ resolved to its 2023 clause first: no number, wording or rule of another edition
 - Work out what a test expects from the clauses before looking at what pysvsim does, and show \
 each form a clause forbids being reported beside its nearest allowed form accepted without a report.
 - Read each new test's SystemVerilog as a design IEEE 1800-2023 judges: it must be legal where the \
-test expects acceptance."""
+test expects acceptance.
+- A design tried by hand in the scratchpad becomes a test in the same task, one marked xfail where \
+pysvsim gets it wrong, once its outcome was read out of the standard twice, by you before you look \
+at pysvsim's output and by an lrm-reader agent that sees neither, with the same result. Where the \
+standard leaves it open there is no test: a question for a person is filed. \
+.claude/hooks/design_tests.py refuses the push until then and says how each design records it."""
 
 LRM_RULES = """\
 Claims about a standard:

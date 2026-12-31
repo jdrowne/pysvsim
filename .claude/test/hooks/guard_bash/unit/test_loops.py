@@ -9,7 +9,7 @@ MANY = " ".join(f"a{number}" for number in range(40))
 
 
 def taken(command: str, root: Path) -> bool:
-    return guard_bash.commits({"cwd": str(root)}, command, root)
+    return bool(guard_bash.called({"cwd": str(root)}, command, root, "commit"))
 
 
 @pytest.mark.parametrize("command", [

@@ -39,6 +39,18 @@ def fixture_run_hook(
     return run
 
 
+@pytest.fixture()
+def exit_code(run_hook: Callable[..., str]) -> Callable[..., Any]:
+    def run(name: str, *arguments: str) -> Any:
+        try:
+            run_hook(name, {}, *arguments)
+        except SystemExit as stop:
+            return stop.code
+        return None
+
+    return run
+
+
 @pytest.fixture(name="answer")
 def fixture_answer(run_hook: Callable[..., str]) -> Callable[..., dict[str, Any]]:
     def run(name: str, event: dict[str, Any], *arguments: str) -> dict[str, Any]:
@@ -137,6 +149,21 @@ def reasons(bash: Callable[..., dict[str, Any]]) -> Callable[..., str]:
         return str(bash(command, **more).get("permissionDecisionReason", ""))
 
     return run
+
+
+@pytest.fixture()
+def program(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[[str, str], Path]:
+    folder = tmp_path / "programs"
+    folder.mkdir()
+    monkeypatch.setenv("PATH", f"{folder}{os.pathsep}{os.environ['PATH']}")
+
+    def write(name: str, script: str) -> Path:
+        path = folder / name
+        path.write_text(f"#!{sys.executable}\nimport json\nimport sys\n{script}\n")
+        path.chmod(0o755)
+        return path
+
+    return write
 
 
 @pytest.fixture(name="clauses")
