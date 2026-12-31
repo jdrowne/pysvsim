@@ -1,1 +1,5 @@
+.claude/scheduled_tasks.lock
 .claude/settings.local.json
+.mypy_cache/
+.pytest_cache/
+__pycache__/

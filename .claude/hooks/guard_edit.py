@@ -1,0 +1,46 @@
+from pathlib import Path
+
+import citations
+import rules
+
+
+def main() -> None:
+    data = rules.read_input()
+    tool_input = data.get("tool_input") or {}
+    path = tool_input.get("file_path") or tool_input.get("notebook_path") or ""
+    root = rules.project_dir(data).resolve()
+    relative = rules.place_in(root, Path(path).resolve(), citations.PLACES)
+    if relative is None:
+        return
+    if rules.from_agent(data):
+        if relative.startswith(citations.CHANGE_SCOPE):
+            rules.deny([citations.AGENT_CHANGE.format(found=f"an edit of {relative}")], [])
+        return
+    problems = new_citation_problems(data, relative, Path(path), tool_input)
+    if relative.startswith(citations.CHANGE_SCOPE):
+        problems = citations.change_problems(data, f"This edit of {relative}") + problems
+    if problems:
+        rules.deny(problems, [])
+
+
+def new_citation_problems(
+    data: rules.Event, relative: str, full: Path, tool_input: rules.Event
+) -> list[str]:
+    if not relative.startswith(citations.CHANGE_SCOPE) or not relative.endswith(".py"):
+        return []
+    if "content" in tool_input:
+        before = full.read_text(errors="replace") if full.is_file() else ""
+        after = tool_input.get("content") or ""
+    else:
+        before = tool_input.get("old_string") or ""
+        after = tool_input.get("new_string") or ""
+    fresh = set(citations.SUBCLAUSE_ARG.findall(after)) - set(
+        citations.SUBCLAUSE_ARG.findall(before)
+    )
+    return citations.unread_problems(
+        data, f"{relative} (a new Subclause citation)", citations.subclause_ids(fresh)
+    )
+
+
+if __name__ == "__main__":
+    main()

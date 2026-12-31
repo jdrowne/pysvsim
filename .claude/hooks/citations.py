@@ -1,0 +1,373 @@
+import json
+import re
+import sys
+from collections.abc import Iterable, Sequence
+from pathlib import Path
+from typing import Any
+
+import rules
+
+Clause = tuple[str, str]
+Entry = tuple[str, str | None, set[int], str]
+
+LRM_SCRIPT = "python3 .claude/scripts/lrm.py"
+CACHE = Path.home() / ".cache" / "deltahdl-lrm"
+LEDGER = "lrm_read.txt"
+SESSION_LEDGER = "lrm_shown.txt"
+WORK = "lrm_work.json"
+CHANGE_SCOPE = ("src/", "lib/", "test/")
+PLACES = (*CHANGE_SCOPE, "")
+SHOWN_LIMIT = 25000
+DEFAULT_DOC = "1800-2023"
+UVM_DOC = "1800.2-2020"
+UVM_BEFORE = re.compile(r"(?:\b1800\.2(?:-2020)?|\bUVM)\s*$")
+AGENT_CHANGE = (
+    "An agent is not shown the clauses a change to pysvsim is held against, so it changes nothing"
+    " under src/, lib/ or test/ and makes no commit here, and this is {found}. Report what has to"
+    " be done to the session that started it."
+)
+MECHANICAL = (
+    "whitespace, a comment, a docstring, the order of the imports, or a file that holds no code"
+    " added or removed"
+)
+CITE_FORM = (
+    "Each clause is cited with a § of its own or as Annex X; a number alone is not read as a"
+    " clause. A plain § citation means IEEE 1800-2023; a 1800.2-2020 clause is cited as"
+    " 1800.2-2020 §N or UVM §N."
+)
+MARKER = re.compile(r"^\[lrm-read (\S+) (\S+) part (\d+)/(\d+) lines (\d+)\]$", re.M)
+WORK_MARKER = re.compile(r"^\[lrm-work (\S+) (\S+)\]$", re.M)
+NONE_MARKER = re.compile(r"^\[lrm-work-none\] (.+)$", re.M)
+NO_CLAUSE_LINE = re.compile(r"^No clause: (.+)$", re.M)
+SECTION = re.compile(r"§\s?((?:\d+|[A-Z])(?:\.\d+)*)")
+ANNEX = re.compile(r"\bAnnex ([A-Z](?:\.\d+)*)\b")
+SUBCLAUSE_ARG = re.compile(r"""Subclause\(["']([^"']+)["']\)""")
+BLOCK_END = re.compile(r"\n\s*\n|\n(?=\s*(?:[-*]|\d+\.)\s)")
+CLAUSE_REF = r"(?:§\s?(?:\d+|[A-Z])(?:\.\d+)*|Annex [A-Z](?:\.\d+)*)(?:\s*\([a-z]\))?"
+LABEL = re.compile(
+    rf"^(?:[-*]\s+|\d+\.\s+)?(?:\*\*)?\s*{CLAUSE_REF}"
+    rf"(?:\s*(?:,|and|&)\s*(?:{CLAUSE_REF}|[\d.]+(?:\s*\([a-z]\))?))*"
+    r"\s*(?:\*\*)?\s*:"
+)
+
+
+def reaches(path: str) -> bool:
+    folder = f"{path}/".removeprefix("./")
+    return folder.startswith(CHANGE_SCOPE) or any(each.startswith(folder) for each in CHANGE_SCOPE)
+
+
+def ledger_path(data: rules.Event) -> Path | None:
+    stamps = rules.stamp_dir(data)
+    return stamps / LEDGER if stamps is not None else None
+
+
+def known_clauses() -> dict[str, set[str]]:
+    known: dict[str, set[str]] = {}
+    for path in CACHE.glob("*.layout*.index.json"):
+        doc = path.name.partition(".layout")[0]
+        known.setdefault(doc, set()).update(json.loads(path.read_text()))
+    return known
+
+
+def session_path(data: rules.Event) -> Path | None:
+    scratch = rules.scratch_dir(data)
+    return scratch / SESSION_LEDGER if scratch is not None else None
+
+
+def read_clauses(data: rules.Event) -> set[Clause]:
+    return listed_whole(ledger_path(data))
+
+
+def session_clauses(data: rules.Event) -> set[Clause]:
+    return listed_whole(session_path(data))
+
+
+def listed_whole(path: Path | None) -> set[Clause]:
+    if path is None or not path.is_file():
+        return set()
+    parts: dict[tuple[str, str, int], set[int]] = {}
+    for line in path.read_text().splitlines():
+        fields = line.split()
+        if len(fields) == 4:
+            parts.setdefault((fields[0], fields[1], int(fields[3])), set()).add(int(fields[2]))
+    return {
+        (doc, clause)
+        for (doc, clause, total), seen in parts.items()
+        if seen >= set(range(1, total + 1))
+    }
+
+
+def shown_whole(lines: Sequence[str], marker: Sequence[str]) -> bool:
+    doc, clause, part, total, count = marker
+    end = lines.index(f"[lrm-read {doc} {clause} part {part}/{total} lines {count}]")
+    header = f"=== IEEE {doc} §{clause} "
+    starts = [
+        n
+        for n in range(end)
+        if lines[n].startswith(header) and f"(part {part} of {total})" in lines[n]
+    ]
+    return bool(starts) and end - starts[-1] - 1 >= int(count)
+
+
+def record(data: rules.Event, output: str) -> list[str]:
+    paths = [path for path in (ledger_path(data), session_path(data)) if path is not None]
+    found = MARKER.findall(output)
+    if not paths or not found:
+        return []
+    if len(output) > SHOWN_LIMIT:
+        return [
+            "That lrm.py output was too long to be shown whole, so no clause in it counts as read: "
+            "show one clause, or one part, per call."
+        ]
+    lines = output.splitlines()
+    whole = [marker for marker in found if shown_whole(lines, marker)]
+    for path in paths:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a") as ledger:
+            ledger.writelines(
+                f"{doc} {clause} {part} {total}\n" for doc, clause, part, total, _ in whole
+            )
+    if len(whole) < len(found):
+        return [
+            "Part of that lrm.py output was cut, so only the parts shown whole count as read: show"
+            " without head, tail or grep."
+        ]
+    return []
+
+
+def work_path(data: rules.Event) -> Path | None:
+    stamps = rules.stamp_dir(data)
+    return stamps / WORK if stamps is not None else None
+
+
+def work_items(data: rules.Event) -> Any:
+    path = work_path(data)
+    if path is None or not path.is_file():
+        return None
+    return json.loads(path.read_text())
+
+
+def declared(data: rules.Event) -> set[Clause]:
+    items = work_items(data)
+    if items is None or isinstance(items, dict):
+        return set()
+    return {(DEFAULT_DOC, item) if isinstance(item, str) else (item[0], item[1]) for item in items}
+
+
+def none_reason(data: rules.Event) -> str | None:
+    items = work_items(data)
+    reason: str | None = items.get("none") if isinstance(items, dict) else None
+    return reason
+
+
+def clause_key(clause: str) -> list[int]:
+    return [int(part) if part.isdigit() else ord(part) - 1000 for part in clause.split(".")]
+
+
+def pair_key(pair: Clause) -> tuple[bool, str, list[int]]:
+    return (pair[0] != DEFAULT_DOC, pair[0], clause_key(pair[1]))
+
+
+def named(doc: str, clause: str) -> str:
+    return f"§{clause}" if doc == DEFAULT_DOC else f"{doc} §{clause}"
+
+
+def show_command(doc: str, clause: str) -> str:
+    return (
+        f"{LRM_SCRIPT} show {clause}"
+        if doc == DEFAULT_DOC
+        else f"{LRM_SCRIPT} --doc {doc} show {clause}"
+    )
+
+
+def listed(pairs: Iterable[Clause]) -> str:
+    return ", ".join(named(doc, clause) for doc, clause in sorted(pairs, key=pair_key))
+
+
+def record_work(data: rules.Event, output: str) -> list[str]:
+    path = work_path(data)
+    nothing = NONE_MARKER.findall(output)
+    if path is not None and nothing:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"none": nothing[-1].strip()}))
+        return [
+            "Declared that the next change to src/, lib/ or test/ rests on no clause. Its"
+            f" commit carries the line 'No clause: {nothing[-1].strip()}', and the commit is"
+            f" refused unless every difference in it is mechanical: {MECHANICAL}."
+        ]
+    found = WORK_MARKER.findall(output)
+    if path is None or not found:
+        return []
+    pairs = {(doc, clause) for doc, names in found for clause in names.split(",")}
+    unread = pairs - read_clauses(data)
+    if unread:
+        commands = "; ".join(
+            show_command(doc, clause) for doc, clause in sorted(unread, key=pair_key)
+        )
+        return [
+            f"Nothing is declared: {listed(unread)} has not been shown whole from its standard"
+            f" since the last compaction. Show it ({commands}), hold the change against its"
+            " sentences, then declare again."
+        ]
+    redeclared = {doc for doc, _ in pairs}
+    kept = {pair for pair in declared(data) if pair[0] not in redeclared}
+    clauses = sorted(kept | pairs, key=pair_key)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(clauses))
+    return [
+        f"Declared for the next change to src/, lib/ or test/: {listed(clauses)}. Every"
+        " edit there is held against these sentences, and the change's commit cites each of them."
+        f" {CITE_FORM}"
+    ]
+
+
+def change_problems(data: rules.Event, label: str) -> list[str]:
+    if none_reason(data) is not None:
+        return []
+    clauses = declared(data)
+    if not clauses:
+        return [
+            f"{label} changes pysvsim, and no clause is declared for the change. Show each clause"
+            " it is held "
+            f"against with {LRM_SCRIPT} show, check the change against its sentences, then declare"
+            " them with "
+            f"{LRM_SCRIPT} work <clause> ...; a point the clauses {LRM_SCRIPT} related lists leave"
+            " open between them is filed as 'needs decision' and left unchanged. "
+            f"A purely mechanical change that rests on no clause is declared with {LRM_SCRIPT} work"
+            ' --none "<reason>".'
+        ]
+    unread = clauses - read_clauses(data)
+    if unread:
+        return [
+            f"{label} changes pysvsim, and the declared {listed(unread)} is no longer shown since"
+            " the last compaction: show it again, hold the change against it, and declare again."
+        ]
+    return []
+
+
+def uncited_work_problems(data: rules.Event, label: str, text: str) -> list[str]:
+    reason = none_reason(data)
+    if reason is not None:
+        lines = [" ".join(found.split()) for found in NO_CLAUSE_LINE.findall(text)]
+        if " ".join(reason.split()) in lines:
+            return []
+        return [
+            f"{label} does not carry the line 'No clause: {reason}', which the no-clause"
+            " declaration requires."
+        ]
+    missing = declared(data) - citations_in(text)
+    if not missing:
+        return []
+    return [
+        f"{label} does not cite the declared {listed(missing)}: say what the change does under"
+        f" each. {CITE_FORM}"
+    ]
+
+
+def clear_work(data: rules.Event) -> None:
+    path = work_path(data)
+    if path is not None:
+        path.unlink(missing_ok=True)
+
+
+def citations_in(text: str) -> set[Clause]:
+    found = set()
+    for pattern in (SECTION, ANNEX):
+        for match in pattern.finditer(text):
+            doc = (
+                UVM_DOC
+                if UVM_BEFORE.search(text[max(0, match.start() - 24) : match.start()])
+                else DEFAULT_DOC
+            )
+            found.add((doc, match.group(1)))
+    return found
+
+
+def subclause_ids(clauses: Iterable[str]) -> set[Clause]:
+    return {(DEFAULT_DOC, clause) for clause in clauses}
+
+
+def unread_problems(data: rules.Event, label: str, ids: set[Clause]) -> list[str]:
+    if not ids:
+        return []
+    known = known_clauses()
+    read = read_clauses(data)
+    problems = []
+    for doc, clause in sorted(ids, key=pair_key):
+        if doc in known and clause not in known[doc]:
+            others = [other for other in sorted(known) if other != doc and clause in known[other]]
+            hint = (
+                f"IEEE {others[0]} has it: cite it as {named(others[0], clause)} if that is the one"
+                " meant."
+                if others
+                else f"Check the number with {LRM_SCRIPT} search."
+            )
+            problems.append(
+                f"{label} cites {named(doc, clause)}, which IEEE {doc} does not have. {hint}"
+            )
+        elif (doc, clause) not in read:
+            problems.append(
+                f"{label} cites {named(doc, clause)}, which has not been shown from IEEE {doc}"
+                f" since the last compaction: run {show_command(doc, clause)}, find the sentence"
+                f" that says it, and cite that, or drop the claim. {CITE_FORM}"
+            )
+    return problems
+
+
+def label_problems(label: str, text: str) -> list[str]:
+    blocks = (" ".join(block.split()) for block in BLOCK_END.split(text))
+    return [
+        f"{label} opens a line with a clause as its label: '{block[:200]}'. A clause number set"
+        " beside a claim links nothing: write the comparison, pysvsim does Y, the subclause"
+        " requires X, so pysvsim meets or breaks it, or, for a requirement alone, a sentence whose"
+        " subject is the clause."
+        for block in blocks
+        if LABEL.match(block)
+    ]
+
+
+def text_problems(data: rules.Event, label: str, text: str) -> list[str]:
+    return unread_problems(data, label, citations_in(text)) + label_problems(label, text)
+
+
+def diff_problems(data: rules.Event, entries: Iterable[Entry]) -> list[str]:
+    ids: set[str] = set()
+    where: dict[str, str] = {}
+    for path, _, _, diff in entries:
+        if not path.startswith(CHANGE_SCOPE) or not path.endswith(".py"):
+            continue
+        for line in diff.splitlines():
+            if line.startswith("+") and not line.startswith("+++"):
+                for clause in SUBCLAUSE_ARG.findall(line):
+                    ids.add(clause)
+                    where.setdefault(clause, path)
+    problems: list[str] = []
+    for clause in sorted(ids, key=clause_key):
+        problems += unread_problems(
+            data, f'{where[clause]} (Subclause("{clause}"))', subclause_ids({clause})
+        )
+    return problems
+
+
+def output_of(data: rules.Event) -> str:
+    response = data.get("tool_response")
+    if isinstance(response, dict):
+        return "\n".join(str(response.get(key) or "") for key in ("stdout", "stderr"))
+    return response if isinstance(response, str) else json.dumps(response)
+
+
+def hook_record() -> None:
+    data = rules.read_input()
+    if rules.from_agent(data):
+        return
+    output = output_of(data)
+    declaration = record_work(data, output)
+    notes = record(data, output) + declaration
+    if declaration and work_items(data) is not None:
+        notes += rules.once(data, [rules.CHANGE_RULES, rules.LRM_RULES])
+    if notes:
+        rules.emit_context("PostToolUse", notes)
+
+
+if __name__ == "__main__":
+    {"hook-record": hook_record}[sys.argv[1]]()
