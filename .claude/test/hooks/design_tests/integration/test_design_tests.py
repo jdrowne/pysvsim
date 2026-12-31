@@ -1,4 +1,5 @@
 import json
+import time
 from collections.abc import Callable
 from pathlib import Path
 
@@ -29,23 +30,27 @@ def fixture_read_alike(scratch: Path) -> Callable[[Path], None]:
     return agree
 
 
-@pytest.fixture(name="left")
-def fixture_left(
-    repository: Path, scratch: Path, git: Callable[..., str], read_alike: Callable[[Path], None]
-) -> Callable[..., str]:
+@pytest.fixture(name="tested")
+def fixture_tested(repository: Path, git: Callable[..., str]) -> Path:
     with (repository / "test/unit/test_main.py").open("a") as tests:
         tests.write(XFAIL)
     (repository / "test/unit/test_broken.py").write_text("def test_main(:\n")
     git(repository, "add", "--all")
     git(repository, "commit", "--quiet", "--message", "Test more")
+    return repository
 
+
+@pytest.fixture(name="left")
+def fixture_left(
+    tested: Path, scratch: Path, read_alike: Callable[[Path], None]
+) -> Callable[..., str]:
     def ask(notes: str, name: str = "k/one.sv") -> str:
         design = scratch / name
         design.parent.mkdir(parents=True, exist_ok=True)
         design.write_text(notes + BODY)
         if design_readings.REQUIRES.search(notes):
             read_alike(design)
-        return "\n".join(design_tests.missing(repository, ["HEAD"], scratch))
+        return "\n".join(design_tests.missing(tested, ["HEAD"], scratch))
 
     return ask
 
@@ -150,3 +155,38 @@ def test_every_file_of_systemverilog_but_a_copy_is_a_design(
 
 def test_an_event_without_a_scratchpad_is_told_of(repository: Path) -> None:
     assert design_tests.missing(repository, ["HEAD"], None) == [design_tests.NO_SCRATCH]
+
+
+@pytest.fixture(name="held")
+def fixture_held(tested: Path, scratch: Path) -> Callable[..., str]:
+    def ask(push: str, commits_too: bool = False, notes: str = "") -> str:
+        (scratch / "one.sv").write_text(notes + BODY)
+        event = {"scratchpad_dir": str(scratch)}
+        return "\n".join(design_tests.problems(event, tested, [push], commits_too))
+
+    return ask
+
+
+@pytest.mark.parametrize(
+    ("push", "commits_too", "expected"),
+    [
+        (" origin main", False, True),
+        (" origin origin/main:main", False, False),
+        (" origin origin/main:main", True, True),
+        (" origin main:other", True, False),
+    ],
+)
+def test_a_design_holds_a_push_to_main_that_changes_pysvsim(
+    held: Callable[..., str], push: str, commits_too: bool, expected: bool
+) -> None:
+    assert bool(held(push, commits_too)) is expected
+
+
+def test_a_push_is_held_while_github_does_not_answer(
+    held: Callable[..., str],
+    program: Callable[[str, str], Path],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(time, "sleep", lambda _: None)
+    program("gh", "sys.exit('no network')")
+    assert held(" origin main", notes="// Left open to #70\n").startswith("GitHub did not say")

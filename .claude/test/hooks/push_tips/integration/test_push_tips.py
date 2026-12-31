@@ -23,6 +23,7 @@ def fixture_work(repository: Path, git: Callable[..., str]) -> Path:
         (" origin main > log", ["main"]),
         (" origin main", ["main"]),
         (" -u origin main", ["main"]),
+        (" -o ci.skip origin main", ["main"]),
         (" origin +main", ["main"]),
         (" origin HEAD", ["HEAD"]),
         (" origin other:main", ["other"]),
